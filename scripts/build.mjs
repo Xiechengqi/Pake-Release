@@ -46,12 +46,13 @@ function build(app, version) {
   console.log('::endgroup::');
 }
 
-if (import.meta.main) {
-  const [version] = process.argv.slice(2);
+export function buildApps(version, selected) {
   assert.match(version, stable);
   assert.equal(process.platform, 'linux');
   assert.equal(process.arch, 'x64');
   assert.equal(JSON.parse(readFileSync('package.json')).version, version.slice(1));
   mkdirSync('packages');
-  for (const app of apps) build(app, version);
+  for (const app of selected) build(app, version);
 }
+
+if (import.meta.main) buildApps(process.argv[2], apps);

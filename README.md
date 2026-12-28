@@ -1,6 +1,6 @@
 # Pake-Release
 
-[应用安装页](https://xiechengqi.github.io/Pake-Release/) · [下载 AppImage](https://github.com/Xiechengqi/Pake-Release/releases/latest) · [构建记录](https://github.com/Xiechengqi/Pake-Release/actions/workflows/build.yml) · [应用清单](apps.json)
+[应用安装页](https://xiechengqi.github.io/Pake-Release/) · [下载 AppImage](https://github.com/Xiechengqi/Pake-Release/releases/latest) · [手动打包网页应用](https://github.com/Xiechengqi/Pake-Release/actions/workflows/manual.yml) · [构建记录](https://github.com/Xiechengqi/Pake-Release/actions/workflows/build.yml) · [应用清单](apps.json)
 
 把清单中的网页封装为 **Linux x64（x86_64）AppImage**。每当 [tw93/Pake](https://github.com/tw93/Pake/releases) 发布稳定版，GitHub Actions 会用该版本的源码重新打包。仓库独立维护，与 Pake 项目及各网站均无隶属关系。
 
@@ -23,6 +23,26 @@ grep '  ChatGPT-x86_64[.]AppImage$' SHA256SUMS.txt | sha256sum -c - &&
 - 需要 x86_64 Linux 图形桌面和网络连接。构建环境为 Ubuntu 24.04，旧系统可能缺少兼容版本的 glibc 或 WebKitGTK 组件。
 - 安装命令使用 Bash、curl 和 GNU coreutils。若系统提示缺少 FUSE，可尝试 `~/Applications/ChatGPT.AppImage --appimage-extract-and-run`。参见 [AppImage 的 FUSE 说明](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) 和 [Pake 的 Linux 常见问题](https://github.com/tw93/Pake/blob/main/docs/faq.md)。
 - 网页、登录方式和第三方授权由各网站控制。版本号表示构建所用的 Pake 版本。SHA-256 用于检测传输错误或文件不一致，无法代替独立的代码签名。
+
+## 手动打包网页应用
+
+有仓库写权限的用户可打开 [Actions → 手动打包网页应用](https://github.com/Xiechengqi/Pake-Release/actions/workflows/manual.yml)，点击 **Run workflow** 并选择 `main`。
+
+| 场景 | 应用名 | 公开 HTTPS 网址 |
+| --- | --- | --- |
+| 临时打包一个新网站 | `Excalidraw` | `https://excalidraw.com/` |
+| 单独重打清单里的应用 | `DeepSeek` | 留空，沿用 `apps.json` 中的配置 |
+
+新应用名使用英文字母开头的 1–48 位字母和数字。宽度和高度可选，单位为像素。**公开仓库的运行日志和产物可以被他人查看，请勿填写私密链接或令牌。**
+
+工作流使用 Pake 最新稳定版，仅打包这一个 Linux x64 AppImage。完成后在运行摘要中下载压缩包，解压后按摘要命令校验并运行。压缩包包含 AppImage 和 `SHA256SUMS.txt`，保留 14 天。手动打包不会修改清单、Release 或安装页。
+
+也可从 GitHub CLI 触发同一个工作流。
+
+```bash
+gh workflow run manual.yml --repo Xiechengqi/Pake-Release --ref main \
+  -f name=Excalidraw -f url=https://excalidraw.com/
+```
 
 ## 管理应用
 

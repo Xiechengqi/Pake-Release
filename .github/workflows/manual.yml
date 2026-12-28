@@ -1,0 +1,96 @@
+name: 手动打包网页应用
+run-name: 打包 ${{ inputs.name }} · Linux x64 AppImage
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: '应用名（英文字母开头，仅字母和数字）或清单里的名称'
+        required: true
+        type: string
+      url:
+        description: '公开 HTTPS 网址（留空使用清单配置，请勿填写密钥）'
+        type: string
+      width:
+        description: '窗口宽度（像素，可留空）'
+        type: string
+      height:
+        description: '窗口高度（像素，可留空）'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.resolve.outputs.name }}
+      version: ${{ steps.resolve.outputs.version }}
+      source: ${{ steps.resolve.outputs.source }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Validate the app and resolve the latest stable Pake release
+        id: resolve
+        run: node scripts/manual.mjs plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  package:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      APP_NAME: ${{ needs.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: tw93/Pake
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: shelf
+          persist-credentials: false
+      - uses: ./.github/actions/setup-env
+        with:
+          mode: build
+      - run: pnpm run cli:build
+      - name: Build and checksum the requested Linux x64 AppImage
+        run: |
+          node shelf/scripts/manual.mjs build
+          cd packages
+          sha256sum "${APP_NAME}-x86_64.AppImage" | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: ${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.version }}-linux-x64
+          path: |
+            packages/*.AppImage
+            packages/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+      - name: Show the download and verification instructions
+        env:
+          DOWNLOAD: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "### $APP_NAME · Linux x64 AppImage · Pake $VERSION"
+            echo "[下载压缩包]($DOWNLOAD) · 保留 14 天"
+            echo
+            echo '解压后，在所在目录校验并运行。'
+            echo '```bash'
+            echo "sha256sum -c SHA256SUMS.txt && chmod +x ${APP_NAME}-x86_64.AppImage && ./${APP_NAME}-x86_64.AppImage"
+            echo '```'
+            echo '```text'
+            cat packages/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
