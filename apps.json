@@ -1,0 +1,8 @@
+[
+  { "name": "ChatGPT", "url": "https://chatgpt.com/" },
+  { "name": "DeepSeek", "url": "https://chat.deepseek.com/" },
+  { "name": "Gemini", "url": "https://gemini.google.com/" },
+  { "name": "WeRead", "label": "微信读书", "url": "https://weread.qq.com/" },
+  { "name": "XiaoHongShu", "label": "小红书", "url": "https://www.xiaohongshu.com/explore" },
+  { "name": "YouTube", "url": "https://www.youtube.com/" }
+]

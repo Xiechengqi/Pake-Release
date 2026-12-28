@@ -1,0 +1,105 @@
+name: Build apps
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  push:
+    branches: [main]
+    paths: [apps.json]
+  workflow_dispatch:
+
+concurrency:
+  group: app-releases
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      source: ${{ steps.plan.outputs.source }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test
+      - id: plan
+        run: node scripts/plan.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: linux-x64, runner: ubuntu-24.04}
+          - {platform: windows-x64, runner: windows-latest}
+          - {platform: windows-arm64, runner: windows-11-arm}
+          - {platform: macos, runner: macos-latest}
+    name: ${{ matrix.platform }} · ${{ needs.plan.outputs.version }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      # The pinned upstream composite expects the Pake checkout at the root.
+      - uses: actions/checkout@v6
+        with:
+          repository: tw93/Pake
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: shelf
+          persist-credentials: false
+      - uses: ./.github/actions/setup-env
+        with:
+          mode: build
+      - run: pnpm run cli:build
+      - name: Package in isolated directories, sharing Cargo dependencies
+        run: node shelf/scripts/build.mjs "$PLATFORM" "$VERSION"
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installers-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: [plan, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: installers-*
+          path: packages
+          merge-multiple: true
+      - name: Verify all formats and GitHub digests before publishing
+        run: node scripts/publish.mjs "$VERSION" "$SOURCE"
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          SOURCE: ${{ needs.plan.outputs.source }}
+          GH_TOKEN: ${{ github.token }}

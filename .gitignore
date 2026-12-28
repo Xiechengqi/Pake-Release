@@ -1,0 +1,5 @@
+.hallmark/
+.work/
+dist/
+node_modules/
+.DS_Store
