@@ -56,7 +56,7 @@ grep '  ChatGPT-x86_64[.]AppImage$' SHA256SUMS.txt | sha256sum -c - &&
 | [检查版本](scripts/plan.mjs) | 每小时第 23 分钟（UTC）检查上游 GitHub Releases。只接收已发布、非预发布、标签符合 `V数字.数字.数字` 的版本。首次从建仓时的稳定版开始，之后按发布时间补齐，每次处理一版。 |
 | [编译](.github/workflows/build.yml) | 把标签解析到完整提交 SHA。仅在只读任务中检出 Pake 源码，复用上游的环境配置，执行 `pnpm run cli:build`。Ubuntu 24.04 x64 上逐个应用运行 `--config … --targets appimage --json`，共用 Cargo 缓存，输出目录彼此独立。 |
 | [检查文件](scripts/build.mjs) | 要求退出码、平台、架构、格式、实际文件路径和字节数都匹配。再检查 ELF 架构和 AppImage 的 `AppRun` 入口。任何应用失败都会阻止整批发布。 |
-| [发布](scripts/publish.mjs) | 仅发布任务拥有仓库写权限。在草稿中上传 AppImage、`manifest.json` 和 `SHA256SUMS.txt`，逐项比对 GitHub 返回的文件名、状态、字节数和摘要，全部通过才公开。标签包含 Pake 版本和清单摘要，已发布文件不覆盖。 |
+| [发布](scripts/publish.mjs) | 仅发布任务拥有仓库写权限。若打包期间清单、构建脚本或工作流已改变，交给下一次检查重建。直接使用 GitHub 创建草稿时返回的 ID，在草稿中上传 AppImage、`manifest.json` 和 `SHA256SUMS.txt`，逐项比对 GitHub 返回的文件名、状态、字节数和摘要，全部通过才公开。标签包含 Pake 版本和清单摘要，已发布文件不覆盖。 |
 | [部署](.github/workflows/pages.yml) | 发布完成后直接调用 Pages 工作流。根据已发布清单生成纯静态 HTML、CSS、JavaScript 和本地字体图标。网页使用固定版本下载地址，无需在浏览器请求 API。仅修改站点文件也能单独部署。 |
 
 跨仓库的 `release` 事件不会自动发往本仓库，因此采用定时检查，无需让上游配置 webhook 或提供个人令牌。GitHub 的调度可能延迟，公开仓库连续 60 天无活动时定时工作流可能被停用。可在 Actions 中重新启用并手动执行 **Build apps**，它会继续检查漏掉的版本。若仅部署失败，重跑 **Publish Pages** 即可。

@@ -72,6 +72,8 @@ jobs:
 
   publish:
     needs: [plan, package]
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -87,6 +89,7 @@ jobs:
           name: linux-x64-appimages
           path: packages
       - name: Verify all AppImages and GitHub digests before publishing
+        id: publish
         run: node scripts/publish.mjs "$VERSION" "$SOURCE"
         env:
           VERSION: ${{ needs.plan.outputs.version }}
@@ -95,6 +98,7 @@ jobs:
 
   pages:
     needs: publish
+    if: needs.publish.outputs.published == 'true'
     permissions:
       contents: read
       pages: write

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import { inventory, releaseTag, validateApps } from '../scripts/catalog.mjs';
 import { choose } from '../scripts/plan.mjs';
-import { verifyAssets } from '../scripts/publish.mjs';
+import { saveDraft, superseded, verifyAssets } from '../scripts/publish.mjs';
 import { validateBuild } from '../scripts/build.mjs';
 
 const example = { name: 'Example', url: 'https://example.org/' };
@@ -95,4 +95,39 @@ test('remote files must match name, state, size and digest', () => {
   for (const patch of [{ name: 'other' }, { state: 'pending' }, { size: 0 }, { digest: null }]) {
     assert.throws(() => verifyAssets(expected, [{ ...asset, ...patch }]));
   }
+});
+
+test('workflow or config changes invalidate stale builds but docs and tests do not', () => {
+  const changes = (...files) => superseded({ status: 'ahead', files });
+  assert(!changes({ filename: 'README.md' }, { filename: 'test/build.test.mjs' }));
+  assert(changes({ filename: '.github/workflows/pages.yml' }));
+  assert(changes({ filename: 'backup', previous_filename: 'apps.json' }));
+  assert(changes({ filename: 'scripts/build.mjs' }));
+  assert(changes(...Array(300).fill({ filename: 'doc.md' })));
+  assert(superseded({ status: 'diverged', files: [] }));
+});
+
+test('use the draft response directly even when the release list lags behind', () => {
+  const input = {
+    tag: 'pake-V3.23.0-test',
+    commit: 'a'.repeat(40),
+    title: 'Title',
+    notes: 'Notes',
+  };
+  const draft = { id: 123, draft: true, tag_name: input.tag };
+  const calls = [];
+  const request = (...args) => {
+    calls.push(args);
+    return JSON.stringify(draft);
+  };
+  assert.deepEqual(saveDraft(input, undefined, request), draft);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][1], /\/releases$/);
+  assert(calls[0].includes('POST'));
+  assert(calls[0].includes('draft=true'));
+  assert.deepEqual(saveDraft(input, draft, request), draft);
+  assert.match(calls[1][1], /\/releases\/123$/);
+  assert(calls[1].includes('PATCH'));
+  assert.throws(() => saveDraft(input, { ...draft, draft: false }, request));
+  assert.equal(calls.length, 2);
 });
