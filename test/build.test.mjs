@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inventory, platforms, releaseTag, validateApps } from '../scripts/catalog.mjs';
+import { inventory, releaseTag, validateApps } from '../scripts/catalog.mjs';
 import { choose } from '../scripts/plan.mjs';
 import { verifyAssets } from '../scripts/publish.mjs';
 import { validateBuild } from '../scripts/build.mjs';
@@ -33,12 +33,14 @@ test('reject invalid or conflicting recipes', () => {
   assert.throws(() => validateApps([example, {...example, name: 'example'}]));
 });
 
-test('require both Linux packages even on CLI success', () => {
-  assert.deepEqual(inventory([example]), ['Example-macos.dmg', 'Example-windows-x64.msi',
-    'Example-windows-arm64.msi', 'Example-linux-x64.deb', 'Example-linux-x64.AppImage']);
-  const linux = platforms['linux-x64'];
-  assert.throws(() => validateBuild({ok: true, name: 'app', platform: linux.os,
-    arch: linux.arch, outputs: [{format: 'deb'}]}, 'linux-x64', 'app', '.'));
+test('accept only a single Linux x64 AppImage, even on CLI success', () => {
+  assert.deepEqual(inventory([example]), ['Example-x86_64.AppImage']);
+  const run = {ok: true, name: 'app', platform: 'linux', arch: 'x64',
+    outputs: [{format: 'AppImage'}]};
+  for (const patch of [{arch: 'arm64'}, {platform: 'darwin'}, {outputs: []},
+    {outputs: [{format: 'deb'}]}, {outputs: [...run.outputs, {format: 'deb'}]}]) {
+    assert.throws(() => validateBuild({...run, ...patch}, 'app', '.'));
+  }
 });
 
 test('remote files must match name, state, size and digest', () => {

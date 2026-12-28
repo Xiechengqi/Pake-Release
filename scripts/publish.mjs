@@ -35,8 +35,8 @@ if (import.meta.main) {
 
   const notes = [
     `[安装命令和校验值](https://${repository.split('/')[0].toLowerCase()}.github.io/${repository.split('/')[1]}/) · [构建记录](https://github.com/${repository}/actions/runs/${process.env.GITHUB_RUN_ID})`,
-    `基于 [Pake ${version}](https://github.com/${upstream}/commit/${source}) 的独立社区构建。共 ${apps.length} 款应用、${files.length} 个安装包。`,
-    'macOS 通用 DMG 仅使用临时签名，未经 Apple 公证。Windows MSI 未签名。安装前请核对 SHA256SUMS.txt。',
+    `基于 [Pake ${version}](https://github.com/${upstream}/commit/${source}) 的独立社区构建。共 ${files.length} 个 Linux x64 AppImage。`,
+    '下载后请用 SHA256SUMS.txt 校验文件，再添加执行权限并运行。',
   ].join('\n\n');
 
   // Only resume our own draft. Published tags are never overwritten.

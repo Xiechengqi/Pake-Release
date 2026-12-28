@@ -5,7 +5,7 @@ on:
     - cron: '23 * * * *'
   push:
     branches: [main]
-    paths: [apps.json]
+    paths: [apps.json, .github/workflows/build.yml, scripts/build.mjs, scripts/catalog.mjs, scripts/plan.mjs, scripts/publish.mjs]
   workflow_dispatch:
 
 concurrency:
@@ -38,16 +38,8 @@ jobs:
   package:
     needs: plan
     if: needs.plan.outputs.version != ''
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {platform: linux-x64, runner: ubuntu-24.04}
-          - {platform: windows-x64, runner: windows-latest}
-          - {platform: windows-arm64, runner: windows-11-arm}
-          - {platform: macos, runner: macos-latest}
-    name: ${{ matrix.platform }} · ${{ needs.plan.outputs.version }}
-    runs-on: ${{ matrix.runner }}
+    name: Linux x64 AppImage · ${{ needs.plan.outputs.version }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       # The pinned upstream composite expects the Pake checkout at the root.
@@ -65,16 +57,14 @@ jobs:
           mode: build
       - run: pnpm run cli:build
       - name: Package in isolated directories, sharing Cargo dependencies
-        run: node shelf/scripts/build.mjs "$PLATFORM" "$VERSION"
+        run: node shelf/scripts/build.mjs "$VERSION"
         shell: bash
         env:
-          PLATFORM: ${{ matrix.platform }}
           VERSION: ${{ needs.plan.outputs.version }}
-          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
       - uses: actions/upload-artifact@v6
         with:
-          name: installers-${{ matrix.platform }}
-          path: packages/*
+          name: linux-x64-appimages
+          path: packages/*.AppImage
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
@@ -94,10 +84,9 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v7
         with:
-          pattern: installers-*
+          name: linux-x64-appimages
           path: packages
-          merge-multiple: true
-      - name: Verify all formats and GitHub digests before publishing
+      - name: Verify all AppImages and GitHub digests before publishing
         run: node scripts/publish.mjs "$VERSION" "$SOURCE"
         env:
           VERSION: ${{ needs.plan.outputs.version }}
